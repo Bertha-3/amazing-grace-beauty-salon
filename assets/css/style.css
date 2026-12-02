@@ -8,8 +8,8 @@
   --gold-light: #d7bd93;
   --line: #e6dfd7;
   --white: #fff;
-  --serif: "Playfair Display", Georgia, serif;
-  --sans: "DM Sans", Arial, sans-serif;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: Arial, Helvetica, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -71,7 +71,7 @@ h1 em, h2 em { color: var(--gold); font-weight: 400; }
 .hero-note b { color: white; font-weight: 500; }
 .note-line { display: block; width: 32px; height: 1px; background: var(--gold); }
 .hero-visual { position: relative; min-height: 600px; overflow: hidden; background: #b8a58d; }
-.hero-photo { position: absolute; inset: 0; background: linear-gradient(180deg,rgba(23,19,17,.03),rgba(23,19,17,.14)),url("../../assets/images/seed-natural-cornrows.jpg") center 35%/cover; }
+.hero-photo { position: absolute; inset: 0; background: linear-gradient(180deg,rgba(23,19,17,.03),rgba(23,19,17,.14)),url("../images/salon-hero.jpeg") center 35%/cover; }
 .hero-photo-tag { position: absolute; right: 10%; bottom: 9%; display: flex; flex-direction: column; gap: 8px; color: white; text-shadow: 0 2px 8px #2c201c; }
 .hero-photo-tag span { font-size: 9px; letter-spacing: .18em; }
 .hero-photo-tag strong { font: 400 22px var(--serif); }
@@ -367,6 +367,53 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold) !important
 .sales-bar > span { width: min(50px,100%); min-height: 8px; background: linear-gradient(0deg,#a68a62,#d9c5a5); }
 .sales-bar > small { color: #8f857a; font-size: 8px; white-space: nowrap; }
 .settings-panel { max-width: 600px; }
+.report-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 18px; }
+.report-filter label { display: flex; flex-direction: column; gap: 5px; color: #514a43; font-size: 13px; font-weight: 600; }
+.report-filter input, .report-filter select, .report-tools input, .report-tools select { min-height: 42px; padding: 8px 10px; border: 1px solid #d9d1c8; background: #fffdfa; color: var(--ink); }
+.report-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+.financial-cards { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 16px 0; }
+.financial-cards article { padding: 17px; border: 1px solid #ece6df; background: #fff; }
+.financial-cards span { display: block; color: #514a43; font-size: 14px; }
+.financial-cards strong { display: block; margin-top: 6px; font-size: 22px; }
+.risk-list, .trend-list { display: grid; gap: 10px; }
+.risk-item, .trend-item { padding: 13px; border: 1px solid #e8e1d8; background: #fffdfa; }
+.risk-item strong, .trend-item strong { display: block; margin-bottom: 4px; font-size: 14px; }
+.risk-high { border-left: 4px solid #a84235; }
+.risk-medium { border-left: 4px solid #b17c28; }
+.risk-low { border-left: 4px solid #4f8057; }
+.expense-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; }
+.expense-form .form-actions { grid-column: 1 / -1; }
+.table-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.report-table { width: 100%; border-collapse: collapse; }
+.report-table th, .report-table td { padding: 9px; border-bottom: 1px solid var(--line); text-align: left; }
+.report-table th { font-size: 12px; }
+.report-table td { font-size: 13px; }
+
+body { font-family: var(--sans); font-size: 16px; }
+.main-nav { font-size: 14px; }
+.eyebrow { font-size: 11px; }
+.admin-nav > a, .sidebar-bottom > a, .sidebar-bottom button { font-size: 13px; }
+.admin-topbar { font-size: 13px; }
+.admin-welcome p:not(.eyebrow), .admin-page-heading p:not(.eyebrow) { font-size: 14px; }
+.admin-stat > span, .report-cards span { font-size: 13px; }
+.admin-stat > small, .report-cards small { font-size: 11px; }
+.admin-table th { font-size: 11px; }
+.admin-table td, .admin-table td strong { font-size: 13px; }
+.admin-table td small { font-size: 12px; }
+.filter-bar select, .form-stack input, .form-stack select, .form-stack textarea,
+.admin-form input:not([type=checkbox]):not([type=file]), .admin-form select, .admin-form textarea,
+.booking-form input:not([type=checkbox]):not([type=radio]):not([type=file]), .booking-form select, .booking-form textarea,
+.contact-form input, .contact-form textarea, .checkout-form input:not([type=checkbox]),
+.checkout-form textarea, .review-form select, .review-form textarea { font-size: 15px; }
+.booking-form label, .checkout-form label, .form-stack label, .contact-form label,
+.admin-form label, .review-form label { font-size: 13px; }
+.form-hint, .form-intro { font-size: 13px; }
+.button, .text-link, .add-bag { font-size: 14px; }
+.admin-filter-links a { font-size: 13px; }
+.admin-form input[type=file] { font-size: 13px; }
+.report-list article strong, .report-list article small { font-size: 13px; }
+.report-list article > span, .sales-bar > strong, .sales-bar > small { font-size: 12px; }
 
 @media (min-width: 1500px) {
   .hero-content { padding-left: max(8vw,calc((100vw - 1300px)/2)); }
@@ -385,7 +432,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold) !important
   .header-inner { min-height: 70px; }
   .menu-toggle { display: block; margin-left: auto; }
   .main-nav { position: absolute; top: 70px; left: 0; right: 0; display: none; align-items: stretch; gap: 0; padding: 9px 5% 19px; border-bottom: 1px solid var(--line); background: var(--paper); }
-  .main-nav.is-open { display: flex; flex-direction: column; }
+  .main-nav.is-open { display: flex; flex-direction: column; font-size: 14px; }
   .main-nav > a:not(.nav-book):not(.cart-link) { padding: 11px 0; }
   .main-nav .nav-account { display: block !important; }
   .main-nav .nav-book { order: 5; margin-top: 8px; text-align: center; }
@@ -413,6 +460,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold) !important
   .admin-topbar { justify-content: flex-start; padding: 0 20px; }
   .admin-topbar > a { margin-left: auto; }
   .report-cards { grid-template-columns: repeat(2,1fr); }
+  .financial-cards { grid-template-columns: 1fr; }
+  .expense-form { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .announcement { font-size: 8px; letter-spacing: .1em; }
@@ -511,4 +560,34 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold) !important
   .report-list article { grid-template-columns: 25px 1fr; }
   .report-list article small { grid-column: 2; }
   .admin-footer { padding: 15px; font-size: 8px; }
+}
+
+.announcement, .hero-photo-tag span, .hero-note, .card-caption p, .product-info p,
+.add-bag, .review-author, .footer-brand > p, .footer-main p,
+.footer-main > div:not(.footer-brand) > a, .footer-bottom,
+.service-row p, .service-duration, .values-row p, .cart-item p,
+.remove-link, .cart-summary > div, .checkout-summary > p, .form-hint,
+.auth-switch, .account-list p, .status, .contact-details > p:not(.eyebrow),
+.sidebar-label, .admin-footer, .admin-quick-links strong,
+.admin-quick-links small, .admin-form label small, .status-form select,
+.table-link, .table-danger, .report-cards span, .report-list article > span,
+.report-list article strong, .report-list article small, .sales-bar > strong,
+.sales-bar > small, .social-links a { font-size: 13px !important; }
+
+.footer-brand > p, .footer-main p, .footer-main > div:not(.footer-brand) > a,
+.footer-bottom, .contact-details > p:not(.eyebrow) { color: #c9c1b8; }
+
+.print-report-title { display: none; }
+
+@media print {
+  .admin-sidebar, .admin-topbar, .admin-footer, .report-tools, .report-actions,
+  .admin-page-heading, .notice, [data-report-copy-source] form,
+  [data-report-copy-source] .trend-list { display: none !important; }
+  .print-report-title { display: block; margin-bottom: 20px; }
+  .print-report-title h1 { margin: 0; font-size: 24px; }
+  .print-report-title p { margin: 4px 0 0; }
+  .admin-main { margin: 0 !important; }
+  .admin-content { padding: 0 !important; }
+  .admin-panel, .financial-cards article, .report-cards article { break-inside: avoid; }
+  body { color: #111; background: #fff; }
 }

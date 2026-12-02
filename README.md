@@ -17,17 +17,52 @@ The database setup is repeatable and uses `CREATE TABLE IF NOT EXISTS` plus idem
 - Searchable, category-filtered hairstyle and product catalogues, services, reviews, and a contact form.
 - Appointment requests with Tuesday–Saturday time slots, live availability refresh, server-side validation, and a unique active-slot constraint to prevent concurrent double bookings.
 - Session shopping cart, transactional checkout, stock decrement, order history, and stock restoration on administrator order cancellation.
-- Admin dashboard, hairstyle/service/product/category management and image upload, customer and contact-message views, appointment/order status management, review approval, salon settings and sales/appointment reports.
+- Admin dashboard, audit log, hairstyle/service/product/category management and image upload, customer and contact-message views, appointment/order status management, review approval, salon settings, date-filtered reports, CSV/copy/print exports, expense-based operating results, and rule-based risk indicators.
+- Premium appointment requests with customer availability and price acknowledgement, private reference-photo uploads, delivery contact/location details, and configurable outside-Greater-Accra shipping.
+- Paystack-hosted test checkout for shop orders, with server-side transaction verification, signed webhook handling, idempotent stock updates, and cash-on-delivery retained as an option.
+- Admin-reviewed trend suggestions linked to public Google Trends or Pinterest research; the tool does not claim to scan live trends automatically.
 - Responsive black, warm white, beige and gold design. Sample hairstyle photos are Pexels images depicting natural cornrows, Bantu knots, an afro and a short relaxed style; salon-uploaded images replace them.
 
 ## Operational notes
 
 - PHP requires PDO MySQL and Fileinfo. The `uploads` directory must be writable by Apache. Uploads are limited to JPG, PNG and WebP files up to 5 MB.
-- Password reset email uses PHP's configured `mail()` transport. Configure mail delivery in the PHP/XAMPP environment before relying on reset emails.
+- Password reset, appointment-request and appointment-status emails use Gmail SMTP when configured. If Gmail is not configured, the app falls back to PHP's `mail()` transport.
 - Change the default database credentials through environment variables in production, serve the site over HTTPS, and use an administrator password that is unique to this salon.
+- To enable Paystack sandbox payments, add your Paystack **test secret key** as the server environment variable `PAYSTACK_SECRET_KEY`. The app accepts only keys beginning with `sk_test_`; never put keys in source code, SQL, screenshots, or chat. On Railway, add it under the web service's Variables, then set the Paystack dashboard's test webhook URL to `https://<your-domain>/paystack-webhook.php`. Deploy over HTTPS and test with Paystack's documented test payment details. Do not use a live key for this integration.
 - The database setup page only creates the first administrator; subsequent administrators should be provisioned by a trusted operator.
+- For an already initialized deployment, deploy the update, temporarily set `SALON_SETUP_TOKEN`, and choose the database upgrade option at `/setup.php`. This applies additive tables and missing columns without importing customer records; default salon settings are inserted only when absent. Remove `SALON_SETUP_TOKEN` immediately after the upgrade. Do not use the migration/import endpoint unless you intentionally want to transfer private database data.
+- The database upgrade adds the nullable, unique `customers.google_sub` column required for Google account linking without changing existing customer credentials.
 - Sample hairstyle images: [cornrows (Pexels 11728787)](https://www.pexels.com/photo/a-woman-with-a-cornrow-wearing-a-black-shirt-11728787/), [Bantu knots (Pexels 31952853)](https://www.pexels.com/photo/portrait-of-a-woman-with-natural-hairstyle-outdoors-31952853/), and [natural afro (Pexels 18039499)](https://www.pexels.com/photo/portrait-of-smiling-young-woman-with-afro-hair-18039499/).
 - Relaxed-hair reference image: [short-hair portrait (Pexels 9486659)](https://www.pexels.com/photo/a-cheerful-woman-in-a-black-tank-top-and-shorts-9486659/).
+
+## Gmail delivery and Google sign-in
+
+The app uses PHPMailer for Gmail SMTP and Google's maintained `google/auth` library to verify Google identity tokens. Docker installs the locked Composer dependencies during the image build. For local XAMPP, install Composer and run `composer install` from the repository root.
+
+To enable Gmail delivery, turn on 2-Step Verification for the salon's Gmail account, create a Google **App Password**, then set these server environment variables:
+
+```text
+GMAIL_SMTP_USER=<salon-gmail-address>
+GMAIL_SMTP_APP_PASSWORD=<gmail-app-password>
+```
+
+Use the App Password, not the account password. Keep both variables private and out of Git, SQL exports and chat. Email is used for password-reset links and appointment request/status notifications. If these variables are unset, the site falls back to PHP `mail()`; if only one is set, delivery fails explicitly.
+
+To enable customer Google sign-in:
+
+1. In Google Cloud Console, create a Web application OAuth client and configure the OAuth consent screen. Add the salon's Google account as a test user while the consent screen is in testing.
+2. Set the following server variables, using the exact same HTTPS callback URL in the Google Cloud client's Authorized redirect URIs:
+
+   ```text
+   GOOGLE_CLIENT_ID=<oauth-client-id>
+   GOOGLE_CLIENT_SECRET=<oauth-client-secret>
+   GOOGLE_REDIRECT_URI=https://<your-domain>/google-callback.php
+   ```
+
+3. Deploy the app, then run the token-protected database upgrade at `/setup.php` so the existing customer table gains `google_sub`. Remove `SALON_SETUP_TOKEN` after the upgrade.
+4. Customers can sign in or register with Google. Existing customers must first sign in with their password and explicitly connect Google from their account page; the app never links accounts based only on matching email addresses. Google sign-in is for customers only; administrators continue to use password sign-in.
+
+Never put OAuth credentials or Gmail App Passwords in source code or commit them to GitHub. Set them in Railway's web service Variables (or the equivalent private environment configuration for your host).
 
 ## Deploy to Railway (free/trial)
 

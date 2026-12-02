@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS customers (
   email VARCHAR(190) NOT NULL UNIQUE,
   phone VARCHAR(40) NOT NULL DEFAULT '',
   password_hash VARCHAR(255) NOT NULL,
+  google_sub VARCHAR(255) NULL UNIQUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -70,8 +71,19 @@ CREATE TABLE IF NOT EXISTS appointments (
   customer_id BIGINT UNSIGNED NOT NULL,
   service_id BIGINT UNSIGNED NULL,
   hairstyle_id BIGINT UNSIGNED NULL,
+  appointment_type ENUM('standard','special') NOT NULL DEFAULT 'standard',
   appointment_date DATE NOT NULL,
   appointment_time TIME NOT NULL,
+  preferred_time_window VARCHAR(190) NULL,
+  quoted_price DECIMAL(10,2) NULL,
+  customer_can_pay TINYINT(1) NOT NULL DEFAULT 0,
+  customer_phone VARCHAR(40) NULL,
+  customer_email VARCHAR(190) NULL,
+  street_address VARCHAR(255) NULL,
+  country VARCHAR(100) NULL,
+  region VARCHAR(100) NULL,
+  location_url VARCHAR(500) NULL,
+  style_upload VARCHAR(255) NULL,
   notes TEXT NULL,
   status ENUM('pending','confirmed','completed','cancelled') NOT NULL DEFAULT 'pending',
   slot_key VARCHAR(32) GENERATED ALWAYS AS (
@@ -94,6 +106,16 @@ CREATE TABLE IF NOT EXISTS orders (
   status ENUM('pending','processing','completed','cancelled') NOT NULL DEFAULT 'pending',
   payment_method VARCHAR(50) NOT NULL DEFAULT 'cash_on_delivery',
   delivery_address TEXT NOT NULL,
+  customer_phone VARCHAR(40) NOT NULL DEFAULT '',
+  customer_email VARCHAR(190) NOT NULL DEFAULT '',
+  street_address VARCHAR(255) NOT NULL DEFAULT '',
+  country VARCHAR(100) NOT NULL DEFAULT '',
+  region VARCHAR(100) NOT NULL DEFAULT '',
+  location_url VARCHAR(500) NULL,
+  shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+  payment_reference VARCHAR(100) NULL UNIQUE,
+  payment_status ENUM('not_required','pending','paid','failed') NOT NULL DEFAULT 'not_required',
+  stock_deducted TINYINT(1) NOT NULL DEFAULT 1,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT,
   INDEX idx_orders_created_status (created_at, status)
@@ -143,6 +165,44 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 CREATE TABLE IF NOT EXISTS settings (
   setting_key VARCHAR(100) PRIMARY KEY,
   setting_value TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  administrator_id BIGINT UNSIGNED NULL,
+  action VARCHAR(80) NOT NULL,
+  entity VARCHAR(80) NOT NULL,
+  entity_id BIGINT UNSIGNED NULL,
+  details VARCHAR(255) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_audit_logs_administrator FOREIGN KEY (administrator_id) REFERENCES administrators(id) ON DELETE SET NULL,
+  INDEX idx_audit_logs_created (created_at),
+  INDEX idx_audit_logs_entity (entity, entity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  category VARCHAR(100) NOT NULL,
+  description VARCHAR(255) NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  occurred_on DATE NOT NULL,
+  recorded_by BIGINT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_expenses_administrator FOREIGN KEY (recorded_by) REFERENCES administrators(id) ON DELETE SET NULL,
+  INDEX idx_expenses_occurred_on (occurred_on)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS trend_suggestions (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  source_url VARCHAR(500) NOT NULL,
+  notes VARCHAR(500) NOT NULL DEFAULT '',
+  status ENUM('suggested','added','dismissed') NOT NULL DEFAULT 'suggested',
+  suggested_by BIGINT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at DATETIME NULL,
+  CONSTRAINT fk_trend_suggestions_administrator FOREIGN KEY (suggested_by) REFERENCES administrators(id) ON DELETE SET NULL,
+  INDEX idx_trend_suggestions_status (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO categories (name, kind) VALUES
@@ -208,9 +268,12 @@ SELECT c.id,'Satin scrunchie set','Gentle satin hair ties designed to help reduc
 FROM categories c WHERE c.name='Hair accessories' AND c.kind='product'
 AND NOT EXISTS (SELECT 1 FROM products WHERE name='Satin scrunchie set');
 
-INSERT INTO settings (setting_key, setting_value) VALUES
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES
 ('salon_phone', '+233 20 000 0000'),
 ('salon_email', 'hello@amazinggracesalon.com'),
 ('salon_address', 'Accra, Ghana'),
-('salon_hours', 'Tue–Sat, 9:00 AM–6:00 PM')
-ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);
+('salon_hours', 'Tue–Sat, 9:00 AM–6:00 PM');
+
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES
+('special_booking_price', '1000.00'),
+('outside_accra_shipping_fee', '200.00');

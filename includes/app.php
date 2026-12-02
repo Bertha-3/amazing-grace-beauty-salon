@@ -193,6 +193,76 @@ function upload_image(string $field, ?string $current = null): ?string
     return $name;
 }
 
+function upload_private_image(string $field, string $folder): ?string
+{
+    if (empty($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    $file = $_FILES[$field];
+    if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 5 * 1024 * 1024) {
+        throw new RuntimeException('Choose an image smaller than 5 MB.');
+    }
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($file['tmp_name']);
+    $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    if (!isset($extensions[$mime])) {
+        throw new RuntimeException('Images must be JPG, PNG, or WebP.');
+    }
+    $directory = __DIR__ . '/../uploads/' . $folder;
+    if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
+        throw new RuntimeException('The private upload folder could not be created.');
+    }
+    $accessFile = $directory . '/.htaccess';
+    if (!is_file($accessFile) && file_put_contents($accessFile, "Options -Indexes\nRequire all denied\n", LOCK_EX) === false) {
+        throw new RuntimeException('Could not protect uploaded reference photos from public access.');
+    }
+    $path = $directory . '/' . bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+    if (!move_uploaded_file($file['tmp_name'], $path)) {
+        throw new RuntimeException('The uploaded image could not be saved.');
+    }
+    return basename($path);
+}
+
+function validate_location_url(string $url): ?string
+{
+    $url = trim($url);
+    if ($url === '') {
+        return null;
+    }
+    $parts = parse_url($url);
+    if (strlen($url) > 500 || !filter_var($url, FILTER_VALIDATE_URL) ||
+        strtolower($parts['scheme'] ?? '') !== 'https') {
+        throw new RuntimeException('Enter a valid Google Maps or location link beginning with https://.');
+    }
+    return $url;
+}
+
+function posted_string(string $key): string
+{
+    $value = $_POST[$key] ?? '';
+    if (!is_string($value)) {
+        throw new RuntimeException('Invalid form value for ' . str_replace('_', ' ', $key) . '.');
+    }
+    return $value;
+}
+
+function audit_log(string $action, string $entity, ?int $entityId = null, string $details = ''): void
+{
+    $user = admin();
+    db()->prepare(
+        'INSERT INTO audit_logs (administrator_id,action,entity,entity_id,details) VALUES (?,?,?,?,?)'
+    )->execute([$user['id'] ?? null, $action, $entity, $entityId, mb_strimwidth($details, 0, 255, '')]);
+}
+
+function shipping_fee_for_region(string $region): float
+{
+    $normalized = strtolower(trim($region));
+    if (in_array($normalized, ['accra', 'greater accra', 'greater accra region'], true)) {
+        return 0.0;
+    }
+    return (float)setting('outside_accra_shipping_fee', '200.00');
+}
+
 function base_url(string $path = ''): string
 {
     if (APP_BASE_URL !== '') {

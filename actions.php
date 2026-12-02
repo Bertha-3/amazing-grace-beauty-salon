@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/app.php';
+require_once __DIR__ . '/includes/paystack.php';
+require_once __DIR__ . '/includes/mailer.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -124,19 +126,38 @@ try {
 
         case 'book':
             require_customer();
-            $date = $_POST['appointment_date'] ?? '';
-            $time = $_POST['appointment_time'] ?? '';
-            $serviceId = (int)($_POST['service_id'] ?? 0);
-            $styleId = (int)($_POST['hairstyle_id'] ?? 0);
-            $notes = trim($_POST['notes'] ?? '');
+            $date = posted_string('appointment_date');
+            $time = posted_string('appointment_time');
+            $serviceValue = posted_string('service_id');
+            $styleValue = posted_string('hairstyle_id');
+            $serviceId = ctype_digit($serviceValue) ? (int)$serviceValue : 0;
+            $styleId = ctype_digit($styleValue) ? (int)$styleValue : 0;
+            $appointmentType = posted_string('appointment_type') === 'special' ? 'special' : 'standard';
+            $notes = trim(posted_string('notes'));
+            $phone = trim(posted_string('customer_phone'));
+            $email = filter_var(trim(posted_string('customer_email')), FILTER_VALIDATE_EMAIL);
+            $street = trim(posted_string('street_address'));
+            $country = trim(posted_string('country'));
+            $region = trim(posted_string('region'));
+            $locationUrl = validate_location_url(posted_string('location_url'));
+            $preferredWindow = trim(posted_string('preferred_time_window'));
+            $canPay = isset($_POST['customer_can_pay']) && $_POST['customer_can_pay'] === '1';
             $slots = ['09:00:00','10:30:00','12:00:00','13:30:00','15:00:00','16:30:00'];
             $parsedDate = DateTime::createFromFormat('Y-m-d', $date);
             if (!$parsedDate || $parsedDate->format('Y-m-d') !== $date || $date < date('Y-m-d') ||
                 $date > date('Y-m-d', strtotime('+6 months')) || (int)$parsedDate->format('N') < 2 ||
                 (int)$parsedDate->format('N') > 6 || !in_array($time, $slots, true) ||
                 ($date === date('Y-m-d') && $time <= date('H:i:s')) ||
-                (!$serviceId && !$styleId)) {
-                throw new RuntimeException('Choose a valid Tuesday–Saturday date, an available time, and a service or style.');
+                ($appointmentType === 'standard' && !$serviceId && !$styleId)) {
+                throw new RuntimeException('Choose a valid Tuesday–Saturday date, an available time, and a service or style for a standard booking.');
+            }
+            if (!$phone || strlen($phone) > 40 || !$email || strlen($email) > 190 ||
+                strlen($street) > 255 || strlen($country) > 100 || strlen($region) > 100 ||
+                strlen($notes) > 1000) {
+                throw new RuntimeException('Enter valid contact details and keep each value within the displayed length limits.');
+            }
+            if ($appointmentType === 'special' && (!$canPay || $preferredWindow === '' || strlen($preferredWindow) > 190)) {
+                throw new RuntimeException('For a special booking, confirm the price and tell us your other available times.');
             }
             $pdo = db();
             if ($serviceId) {
@@ -158,9 +179,29 @@ try {
             if ($check->fetchColumn()) {
                 throw new RuntimeException('That time was just booked. Please choose another available slot.');
             }
-            $stmt = $pdo->prepare('INSERT INTO appointments (customer_id,service_id,hairstyle_id,appointment_date,appointment_time,notes) VALUES (?,?,?,?,?,?)');
-            $stmt->execute([customer()['id'], $serviceId ?: null, $styleId ?: null, $date, $time, $notes ?: null]);
+            $styleUpload = upload_private_image('style_reference', 'booking-references');
+            $stmt = $pdo->prepare(
+                'INSERT INTO appointments (customer_id,service_id,hairstyle_id,appointment_type,appointment_date,appointment_time,preferred_time_window,quoted_price,customer_can_pay,customer_phone,customer_email,street_address,country,region,location_url,style_upload,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+            );
+            $quotedPrice = $appointmentType === 'special' ? (float)setting('special_booking_price', '1000.00') : null;
+            $stmt->execute([
+                customer()['id'], $serviceId ?: null, $styleId ?: null, $appointmentType, $date, $time,
+                $preferredWindow ?: null, $quotedPrice, $canPay ? 1 : 0, $phone, $email,
+                $street ?: null, $country ?: null, $region ?: null, $locationUrl, $styleUpload, $notes ?: null,
+            ]);
+            $appointmentId = (int)$pdo->lastInsertId();
             flash('success', 'Your appointment request is in. We will confirm it shortly.');
+            try {
+                send_application_email(
+                    $email,
+                    'Appointment request received - Amazing Grace Beauty Salon',
+                    "We received your appointment request for {$date} at " . date('g:i A', strtotime($time)) .
+                    ". The salon will contact you when it is confirmed.\n\nThank you,\nAmazing Grace Beauty Salon"
+                );
+            } catch (RuntimeException $e) {
+                error_log('Appointment confirmation email failed for appointment ' . $appointmentId . '.');
+                flash('error', 'Your appointment was saved, but its confirmation email could not be sent. Please contact the salon if you need help.');
+            }
             redirect('index.php?page=account');
 
         case 'cart_add':
@@ -202,11 +243,33 @@ try {
             if (!$items) {
                 throw new RuntimeException('Your bag is empty.');
             }
-            $address = trim($_POST['delivery_address'] ?? '');
-            if (strlen($address) < 8) {
-                throw new RuntimeException('Enter a complete delivery address.');
+            $phone = trim(posted_string('customer_phone'));
+            $email = filter_var(trim(posted_string('customer_email')), FILTER_VALIDATE_EMAIL);
+            $street = trim(posted_string('street_address'));
+            $country = trim(posted_string('country'));
+            $region = trim(posted_string('region'));
+            $locationUrl = validate_location_url(posted_string('location_url'));
+            if (!$phone || strlen($phone) > 40 || !$email || strlen($street) < 5 ||
+                strlen($street) > 255 || !$country || strlen($country) > 100 ||
+                !$region || strlen($region) > 100) {
+                throw new RuntimeException('Enter a valid phone, email, street address, country and region for delivery.');
             }
+            $paymentMethod = posted_string('payment_method');
+            if (!in_array($paymentMethod, ['cash_on_delivery','paystack'], true)) {
+                throw new RuntimeException('Choose a valid payment method.');
+            }
+            if ($paymentMethod === 'paystack') {
+                if (paystack_test_secret() === null) {
+                    throw new RuntimeException('Online test payments are not configured yet. Choose cash on delivery or contact the salon.');
+                }
+            }
+            $shippingFee = shipping_fee_for_region($region);
+            $address = implode(', ', array_filter([$street, $region, $country, $locationUrl]));
             $pdo = db();
+            $orderNumber = 'AG' . date('ymd') . strtoupper(bin2hex(random_bytes(3)));
+            $paymentReference = $paymentMethod === 'paystack'
+                ? 'AG' . date('ymdHis') . strtoupper(bin2hex(random_bytes(8)))
+                : null;
             $pdo->beginTransaction();
             try {
                 $total = 0;
@@ -222,22 +285,48 @@ try {
                     $locked[] = $product;
                     $total += (float)$product['price'] * $item['quantity'];
                 }
-                $number = 'AG' . date('ymd') . strtoupper(bin2hex(random_bytes(3)));
-                $pdo->prepare("INSERT INTO orders (customer_id,order_number,total,delivery_address) VALUES (?,?,?,?)")
-                    ->execute([customer()['id'], $number, $total, $address]);
+                $total += $shippingFee;
+                $paymentStatus = $paymentMethod === 'paystack' ? 'pending' : 'not_required';
+                $stockDeducted = $paymentMethod === 'cash_on_delivery' ? 1 : 0;
+                $pdo->prepare('INSERT INTO orders (customer_id,order_number,total,delivery_address,customer_phone,customer_email,street_address,country,region,location_url,shipping_fee,payment_method,payment_reference,payment_status,stock_deducted) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                    ->execute([
+                        customer()['id'], $orderNumber, $total, $address, $phone, $email, $street, $country,
+                        $region, $locationUrl, $shippingFee, $paymentMethod, $paymentReference, $paymentStatus, $stockDeducted,
+                    ]);
                 $orderId = (int)$pdo->lastInsertId();
                 foreach ($locked as $product) {
                     $pdo->prepare('INSERT INTO order_items (order_id,product_id,product_name,unit_price,quantity) VALUES (?,?,?,?,?)')
                         ->execute([$orderId, $product['id'], $product['name'], $product['price'], $product['quantity']]);
-                    $pdo->prepare('UPDATE products SET stock=stock-? WHERE id=?')->execute([$product['quantity'], $product['id']]);
+                    if ($stockDeducted) {
+                        $pdo->prepare('UPDATE products SET stock=stock-? WHERE id=?')->execute([$product['quantity'], $product['id']]);
+                    }
                 }
                 $pdo->commit();
             } catch (Throwable $e) {
                 $pdo->rollBack();
                 throw $e;
             }
+            if ($paymentMethod === 'paystack') {
+                if ($paymentReference === null) {
+                    throw new RuntimeException('Could not create a secure payment reference. Please try again.');
+                }
+                try {
+                    $authorizationUrl = paystack_initialize(
+                        $email,
+                        paystack_amount_in_subunit(number_format($total, 2, '.', '')),
+                        $paymentReference,
+                        base_url('paystack-callback.php'),
+                        $orderId
+                    );
+                } catch (Throwable $e) {
+                    $pdo->prepare("UPDATE orders SET status='cancelled',payment_status='failed' WHERE id=? AND payment_status='pending'")
+                        ->execute([$orderId]);
+                    throw $e;
+                }
+                redirect($authorizationUrl);
+            }
             unset($_SESSION['cart']);
-            flash('success', 'Order ' . $number . ' placed successfully. We will be in touch to arrange delivery.');
+            flash('success', 'Order ' . $orderNumber . ' placed successfully. We will be in touch to arrange delivery.');
             redirect('index.php?page=account');
 
         case 'review':
@@ -278,10 +367,11 @@ try {
                 db()->prepare('DELETE FROM password_resets WHERE email=? AND user_type=?')->execute([$email, $type]);
                 db()->prepare('INSERT INTO password_resets (email,user_type,token_hash,expires_at) VALUES (?,?,?,DATE_ADD(NOW(), INTERVAL 1 HOUR))')->execute([$email, $type, $hash]);
                 $link = base_url('index.php?page=reset&token=' . urlencode($token) . '&type=' . urlencode($type));
-                $sent = mail($email, 'Reset your Amazing Grace password', "Use this one-time link within one hour:\n\n$link\n\nIf you did not request this, ignore this email.");
-                if (!$sent) {
-                    throw new RuntimeException('Password reset email could not be sent. Configure PHP mail on this server and try again.');
-                }
+                send_application_email(
+                    $email,
+                    'Reset your Amazing Grace password',
+                    "Use this one-time link within one hour:\n\n$link\n\nIf you did not request this, ignore this email."
+                );
             }
             flash('success', 'If an account matches that email, a password reset link has been sent.');
             redirect('index.php?page=forgot&type=' . $type);
