@@ -1,9 +1,9 @@
 FROM php:8.3-apache-bookworm
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends default-mysql-client libcurl4-openssl-dev \
+    && apt-get install -y --no-install-recommends default-mysql-client libcurl4-openssl-dev libzip-dev \
     && rm -rf /var/lib/apt/lists/* \
-    && docker-php-ext-install pdo_mysql curl \
+    && docker-php-ext-install pdo_mysql curl zip \
     && rm -f /etc/apache2/mods-enabled/mpm_event.load /etc/apache2/mods-enabled/mpm_event.conf \
         /etc/apache2/mods-enabled/mpm_worker.load /etc/apache2/mods-enabled/mpm_worker.conf \
     && a2enmod mpm_prefork \
