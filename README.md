@@ -35,18 +35,18 @@ The database setup is repeatable and uses `CREATE TABLE IF NOT EXISTS` plus idem
 - Sample hairstyle images: [cornrows (Pexels 11728787)](https://www.pexels.com/photo/a-woman-with-a-cornrow-wearing-a-black-shirt-11728787/), [Bantu knots (Pexels 31952853)](https://www.pexels.com/photo/portrait-of-a-woman-with-natural-hairstyle-outdoors-31952853/), and [natural afro (Pexels 18039499)](https://www.pexels.com/photo/portrait-of-smiling-young-woman-with-afro-hair-18039499/).
 - Relaxed-hair reference image: [short-hair portrait (Pexels 9486659)](https://www.pexels.com/photo/a-cheerful-woman-in-a-black-tank-top-and-shorts-9486659/).
 
-## Gmail delivery and Google sign-in
+## Transactional email and Google sign-in
 
-The app uses PHPMailer for Gmail SMTP and Google's maintained `google/auth` library to verify Google identity tokens. Docker installs the locked Composer dependencies during the image build. For local XAMPP, install Composer and run `composer install` from the repository root.
-
-To enable Gmail delivery, turn on 2-Step Verification for the salon's Gmail account, create a Google **App Password**, then set these server environment variables:
+The app supports Brevo's transactional email API over HTTPS for password-reset links and appointment request/status notifications. The Docker image includes PHP cURL. Create a Brevo API key, register a verified sender in Brevo, and set these server environment variables:
 
 ```text
-GMAIL_SMTP_USER=<salon-gmail-address>
-GMAIL_SMTP_APP_PASSWORD=<gmail-app-password>
+BREVO_API_KEY=<brevo-api-key>
+BREVO_SENDER_EMAIL=<verified-sender-address>
 ```
 
-Use the App Password, not the account password. Keep both variables private and out of Git, SQL exports and chat. Email is used for password-reset links and appointment request/status notifications. If these variables are unset, the site falls back to PHP `mail()`; if only one is set, delivery fails explicitly.
+When both Brevo variables are configured, the app uses Brevo ahead of the legacy Gmail SMTP fallback. Keep the API key private and out of Git, SQL exports, screenshots, and chat. If Brevo is not configured, Gmail SMTP can still be used on hosts that permit outbound SMTP; if neither provider is configured, the site falls back to PHP `mail()`.
+
+The app also uses Google's maintained `google/auth` library to verify Google identity tokens. Docker installs the locked Composer dependencies during the image build. For local XAMPP, install Composer and run `composer install` from the repository root.
 
 To enable customer Google sign-in:
 
