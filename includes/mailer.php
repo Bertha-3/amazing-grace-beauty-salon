@@ -39,8 +39,8 @@ function send_application_email(string $recipient, string $subject, string $body
         $mailer->SMTPAuth = true;
         $mailer->Username = $username;
         $mailer->Password = $password;
-        $mailer->SMTPSecure = PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-        $mailer->Port = 587;
+        $mailer->SMTPSecure = PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS;
+        $mailer->Port = 465;
         $mailer->Timeout = 15;
         $mailer->CharSet = PHPMailer\PHPMailer\PHPMailer::CHARSET_UTF8;
         $mailer->setFrom($username, APP_NAME);
