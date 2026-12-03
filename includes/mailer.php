@@ -49,7 +49,10 @@ function send_application_email(string $recipient, string $subject, string $body
         $mailer->Body = $body;
         $mailer->send();
     } catch (Throwable $e) {
-        error_log('Gmail SMTP delivery failed (' . get_class($e) . ').');
+        $details = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $e->getMessage());
+        $details = str_replace([$username, $password, $recipient], '[redacted]', $details);
+        $details = preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[email redacted]', $details);
+        error_log('Gmail SMTP delivery failed (' . get_class($e) . '): ' . $details);
         throw new RuntimeException('Gmail could not send the email. Check the Gmail app password and SMTP settings.');
     }
 }
